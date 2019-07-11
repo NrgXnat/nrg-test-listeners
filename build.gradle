@@ -1,0 +1,116 @@
+def groupName = 'org.nrg'
+def artifactName = 'test_listeners'
+def buildVersion = '5.0-SNAPSHOT'
+
+group groupName
+version buildVersion
+
+apply plugin: 'groovy'
+apply plugin: 'java'
+apply plugin: 'maven'
+apply plugin: 'maven-publish'
+apply plugin: 'idea'
+apply plugin: 'eclipse'
+apply plugin: 'io.spring.dependency-management'
+
+def vBom = '3.0-SNAPSHOT'
+def vJiraZephyr = '2.0-SNAPSHOT'
+def vTestUtils = '2.0-SNAPSHOT'
+
+buildscript {
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        jcenter()
+    }
+    dependencies {
+        classpath "io.spring.gradle:dependency-management-plugin:1.0.3.RELEASE"
+    }
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.nrg:test_dependencies:${vBom}"
+    }
+}
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    jcenter()
+    maven { url 'https://nrgxnat.jfrog.io/nrgxnat/libs-release' }
+    maven { url 'https://nrgxnat.jfrog.io/nrgxnat/libs-snapshot' }
+}
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+dependencies {
+    compile('org.codehaus.groovy:groovy-all')
+    compile("org.nrg:jira-zephyr:${vJiraZephyr}")
+    compile("org.nrg:test_utils:${vTestUtils}")
+    compile('org.testng:testng')
+    compile('junit:junit')
+    testCompile('com.github.tomakehurst:wiremock-jre8')
+    testCompile('org.slf4j:slf4j-nop')
+}
+
+test {
+    useTestNG {}
+}
+
+jar {
+    from sourceSets.main.allSource
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            groupId groupName
+            artifactId artifactName
+            version buildVersion
+
+            from components.java
+
+            pom.withXml {
+                def root = asNode()
+                root.appendNode('name', 'nrg_test_listeners')
+                root.appendNode('url', 'https://bitbucket.org/xnatdev/nrg_test_listeners')
+                root.appendNode('inceptionYear', '2017')
+
+                def scm = root.appendNode('scm')
+                scm.appendNode('url', 'https://bitbucket.org/xnatdev/nrg_test_listeners')
+                scm.appendNode('connection', 'https://bitbucket.org/xnatdev/nrg_test_listeners')
+                scm.appendNode('developerConnection', 'scm:git://bitbucket.org/xnatdev/nrg_test_listeners.git')
+
+                def developers = root.appendNode('developers')
+
+                def charlie = developers.appendNode('developer')
+                charlie.appendNode('id', 'grepStar')
+                charlie.appendNode('name', 'Charlie Moore')
+                charlie.appendNode('email', 'moore.c@wustl.edu')
+            }
+        }
+    }
+    repositories {
+        maven {
+            credentials {
+                // These properties must be set in the ~/.gradle/gradle.properties file or passed on the Gradle command
+                // line in the form -PrepoUsername=foo -PrepoPassword=bar.
+                username propertyWithDefault('repoUsername', 'username')
+                password propertyWithDefault('repoPassword', 'password')
+            }
+            if (project.version.endsWith('-SNAPSHOT')) {
+                url 'https://nrgxnat.jfrog.io/nrgxnat/libs-snapshot-local'
+            } else {
+                url 'https://nrgxnat.jfrog.io/nrgxnat/libs-release-local'
+            }
+        }
+    }
+}
+
+def propertyWithDefault(String property, Object value) {
+    hasProperty(property) ? getProperty(property) : value
+}
+
+defaultTasks 'clean', 'jar', 'test', 'publishMavenJavaPublicationToMavenRepository', 'publishToMavenLocal'
